@@ -2,7 +2,7 @@
 # Elles servent de RÉFÉRENCE pour juger QAOA plus tard.
 
 # On va chercher le carré dans notre "usine à graphes" (graphs.py).
-from graphs import square_graph, test_graphs
+from src.graphs import square_graph, test_graphs
 import itertools
 
 
