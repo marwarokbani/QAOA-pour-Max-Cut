@@ -1,0 +1,375 @@
+===============================================================================
+            SUIVI DU PROJET : QAOA POUR MAX-CUT (3 semaines)
+===============================================================================
+Mis à jour le : 23/11/2026 (jour 9 sur 21 ; projet démarré le 15/11/2026)
+Référence     : Guide_QAOA_MaxCut.pdf (section 7 = planning, sections 4 à 11)
+
+Rappel du sujet (les 4 tâches du prof) :
+  T1. Formuler Max-Cut en hamiltonien de coût H_C.
+  T2. Lancer QAOA pour p = 1, 2, 3 et comparer plusieurs optimiseurs.
+  T3. Comparer QAOA avec la solution exacte et le glouton (graphes de 6 à 10
+      sommets).
+  T4. Tracer le paysage de coût F(gamma, beta) pour p = 1.
+
+Règle de travail : on ne passe à l'étape suivante que lorsque l'étape en cours
+est VALIDÉE (d'abord sur le carré à 4 sommets, dont on connaît la réponse,
+puis sur les 13 graphes de test). Chaque étape a son script check_etapeX.py.
+
+
+===============================================================================
+ PARTIE A : CE QUI EST DÉJÀ FAIT
+===============================================================================
+
+[FAIT] Étape 1 : environnement de travail
+  - Environnement virtuel venv/ créé, bibliothèques installées
+    (qiskit 2.6.2, qiskit-algorithms 0.4.0, networkx 3.7, scipy 1.18.1,
+    numpy 2.5.4, matplotlib 3.11.2), versions figées dans requirements.txt.
+  - Dossiers créés : src/ (code), figures/ (images), results/ (tableaux).
+  - Lecture : Farhi et al. (sections 1-2) + tutoriel PennyLane QAOA.
+    -> À vérifier : si ce n'est pas encore lu en entier, le faire avant
+       l'étape 6, cela aidera beaucoup à comprendre le circuit.
+
+[FAIT] Étape 2 : le jeu de graphes de test (src/graphs.py)
+  - square_graph() : le carré 0-1-2-3, graphe de CONTRÔLE (C_max = 4).
+  - cycle(n), regular3(n), erdos_renyi(n) : 3 familles de graphes très
+    différentes (peu dense / régulier / aléatoire dense).
+  - test_graphs() : 13 graphes pour n = 6, 7, 8, 9, 10
+    (le 3-régulier n'existe que pour n pair).
+  - Graines fixées (seed) -> résultats reproductibles ; graphes connexes.
+  - Vérification : python src/check_etape2.py  ->  "Étape 2 validée !"
+
+[FAIT] Étape 3 : cut_value et force brute (src/classical.py)
+  - cut_value(G, bits) : compte les arêtes coupées par une partition.
+  - brute_force(G) : essaie les 2^n partitions -> C_max (la vraie réponse).
+  - Vérification : python src/check_etape3.py  ->  "Étape 3 validée !"
+
+[FAIT] Étape 4 : l'algorithme glouton (src/classical.py)
+  - greedy(G) : place les sommets un par un, chacun du côté qui coupe le plus
+    d'arêtes avec les sommets déjà placés.
+  - Vérification : python src/check_etape4.py  ->  "Étape 4 validée !"
+
+Résultats obtenus (référence classique, utile pour la suite) :
+
+  graphe      n   arêtes |E|   C_max   glouton   E_min attendu = |E| - 2*C_max
+  ---------  --   ----------   -----   -------   -----------------------------
+  3reg_n6     6        9          9        9          -9
+  cycle_n6    6        6          6        6          -6
+  er_n6       6        9          7        7          -5
+  cycle_n7    7        7          6        6          -5
+  er_n7       7       12          9        9          -6
+  3reg_n8     8       12         10       10          -8
+  cycle_n8    8        8          8        8          -8
+  er_n8       8       17         12       11  (<)     -7
+  cycle_n9    9        9          8        8          -7
+  er_n9       9       25         17       17          -9
+  3reg_n10   10       15         12       11  (<)     -9
+  cycle_n10  10       10         10       10         -10
+  er_n10     10       28         21       18  (<)    -14
+
+  -> Le glouton rate l'optimum sur 3 graphes sur 13 (er_n8, 3reg_n10,
+     er_n10). Ce sont les graphes les plus intéressants pour QAOA.
+  -> Remarque : nos graphes Erdős–Rényi utilisent seed=1 alors que le guide
+     utilise seed=3. Nos valeurs NE DOIVENT DONC PAS être identiques au
+     tableau du guide (section 9) : c'est normal, ce n'est pas une erreur.
+
+PETITE CORRECTION À FAIRE dans src/classical.py (avant l'étape 5) :
+  À la fin du fichier, le bloc "Test 2 : force brute contre glouton" est
+  indenté SOUS la fonction greedy, APRÈS le "return bits". Python ne
+  l'exécute donc jamais (code mort). Il faut :
+    1) le désindenter ;
+    2) le placer sous   if __name__ == "__main__":   (comme dans graphs.py).
+  Ainsi, "python src/classical.py" affichera le tableau C_max / glouton,
+  qui est le LIVRABLE de la semaine 1. Idée : l'enregistrer aussi dans
+  results/classique.csv (module csv ou simple écriture de texte).
+
+
+===============================================================================
+ PARTIE B : CE QU'IL RESTE À FAIRE
+===============================================================================
+
+-------------------------------------------------------------------------------
+ SEMAINE 1 (fin) : l'hamiltonien de coût  ->  Tâche T1
+-------------------------------------------------------------------------------
+
+[À FAIRE] Étape 5 : coder maxcut_hamiltonian(G)
+  Fichier conseillé : src/hamiltonian.py
+
+  POURQUOI ?
+    L'ordinateur quantique ne sait pas "compter des arêtes coupées". Il sait
+    calculer l'ÉNERGIE d'un état vis-à-vis d'un hamiltonien (une matrice).
+    On construit donc un hamiltonien H_C dont l'énergie la plus BASSE
+    correspond à la coupe la plus GRANDE. Trouver Max-Cut devient alors
+    "trouver l'état d'énergie minimale".
+
+  L'IDÉE MATHÉMATIQUE (guide section 4) :
+    - Chaque bit z_i devient un signe s_i = 1 - 2*z_i  (0 -> +1, 1 -> -1).
+    - Pour une arête (i, j) : s_i*s_j = +1 si même côté, -1 si coupée.
+    - Donc [arête coupée] = (1 - s_i*s_j) / 2   et
+      C = somme sur les arêtes de (1 - Z_i Z_j) / 2.
+    - On garde seulement H_C = somme sur les arêtes de Z_i Z_j.
+      Relation à retenir :   <H_C> = |E| - 2*C    soit   C = (|E| - <H_C>)/2.
+    - Contrôle à la main sur le carré : 0000 -> H_C = +4 (C = 0) ;
+      0101 -> H_C = -4 (C = 4).
+
+  CE QU'IL FAUT CODER :
+    - Une fonction maxcut_hamiltonian(G) qui renvoie un SparsePauliOp de
+      Qiskit, avec UN terme "ZZ" par arête (i, j), coefficient 1.
+    - Indice : SparsePauliOp.from_sparse_list(liste_de_termes, num_qubits=n)
+      où chaque terme est un triplet ("ZZ", [i, j], 1.0).
+
+  COMMENT VÉRIFIER :
+    - Transformer H en matrice : H.to_matrix() (matrice 2^n x 2^n, diagonale
+      ici car il n'y a que des Z).
+    - Sa plus petite valeur propre (numpy.linalg.eigvalsh, ou simplement le
+      minimum de la diagonale) doit valoir |E| - 2*C_max
+      -> voir la colonne "E_min attendu" du tableau ci-dessus
+         (carré : -4 ; 3reg_n6 : -9 ; er_n10 : -14 ...).
+    - Bonus de compréhension : vérifier que l'élément diagonal numéro k vaut
+      |E| - 2*cut_value(G, bits_de_k). ATTENTION à l'ordre des bits de
+      Qiskit (qubit 0 à DROITE de la chaîne) : il faut inverser avec [::-1].
+    - Je fournirai src/check_etape5.py pour valider.
+
+  LIVRABLE SEMAINE 1 : tableau C_max / glouton / E_min pour les 13 graphes.
+
+
+-------------------------------------------------------------------------------
+ SEMAINE 2 : QAOA, profondeur p et optimiseurs  ->  Tâches T2 et T3
+-------------------------------------------------------------------------------
+
+[À FAIRE] Étape 6 : construire le circuit QAOA pour un p quelconque
+  Fichier conseillé : src/qaoa.py
+
+  POURQUOI ?
+    C'est le cœur "quantique" du projet : un circuit à 2p paramètres
+    (gamma_1..gamma_p, beta_1..beta_p) qui prépare un état où les bonnes
+    coupes ont plus de chances de sortir à la mesure.
+
+  LES 3 MORCEAUX DU CIRCUIT (guide section 5) :
+    1) État initial : une porte H (Hadamard) sur chaque qubit -> toutes les
+       partitions sont équiprobables (1/2^n).
+    2) Couche de COÛT U_C(gamma) : une porte RZZ(2*gamma) sur chaque arête.
+       Elle "marque" chaque partition par une phase qui dépend de sa coupe.
+    3) Couche de MÉLANGE U_M(beta) : une porte RX(2*beta) sur chaque qubit.
+       Elle fait interférer les partitions : bonnes renforcées, mauvaises
+       atténuées.
+    -> répéter (2) + (3) p fois, avec des angles différents à chaque couche.
+
+  CE QU'IL FAUT CODER :
+    - qaoa_circuit(G, p) qui renvoie (circuit, liste_des_paramètres).
+    - Outils : QuantumCircuit(n), ParameterVector("gamma", p),
+      ParameterVector("beta", p), qc.h(...), qc.rzz(angle, i, j),
+      qc.rx(angle, q).
+    - Pourquoi "2*gamma" ? RZZ(theta) applique exp(-i*theta*ZZ/2) : le
+      facteur 2 compense le /2 (piège n°3 du guide, section 11).
+
+  COMMENT VÉRIFIER :
+    - Nombre de portes : p*|E| portes RZZ et p*n portes RX (qc.count_ops()).
+    - Nombre de paramètres : 2p.
+    - print(qc.draw()) sur le carré avec p = 1 pour voir le circuit.
+
+
+[À FAIRE] Étape 7 : la fonction de coût F(gamma, beta)
+  Même fichier : src/qaoa.py
+
+  POURQUOI ?
+    L'optimiseur classique a besoin d'une fonction "angles -> nombre" à
+    minimiser. Ce nombre est l'énergie moyenne F = <psi|H_C|psi>.
+
+  CE QU'IL FAUT CODER :
+    - energie(x) : x = [gamma_1..gamma_p, beta_1..beta_p]
+        1) associer les valeurs aux paramètres : qc.assign_parameters(...)
+        2) simuler EXACTEMENT l'état : Statevector(circuit_avec_valeurs)
+        3) renvoyer etat.expectation_value(H).real
+    - Fonctions d'analyse (on en aura besoin à l'étape 9) :
+        * coupe moyenne <C> = (|E| - F) / 2
+        * ratio d'approximation r = <C> / C_max
+        * P(optimum) = somme des probabilités des chaînes de coupe C_max
+          (etat.probabilities_dict() ; ne pas oublier s[::-1] !)
+        * chaîne la plus probable et sa coupe.
+
+  COMMENT VÉRIFIER :
+    - Avec tous les angles à 0 : l'état reste |+>^n, donc <C> = |E|/2
+      (chaque arête est coupée une fois sur deux) -> F = 0.
+    - Sur le carré, p = 1 : la valeur minimale de F doit être négative et
+      <C> doit dépasser 2 (= |E|/2).
+    - Reproduire l'exemple du guide (graphe prisme, section 8) : on doit
+      retrouver <C> = 5,94 à p = 1 (ratio 0,848). C'est le meilleur test
+      que tout le circuit est juste.
+
+
+[À FAIRE] Étape 8 : optimiser pour p = 1, 2, 3 avec 4 optimiseurs
+  Fichier conseillé : src/experiments.py
+
+  POURQUOI ?
+    Répondre aux questions T2 : (a) la qualité augmente-t-elle avec p ?
+    (b) quel optimiseur est le meilleur, et à quel coût ?
+
+  LES 4 OPTIMISEURS :
+    - COBYLA      : sans gradient, modèles linéaires locaux (rapide, robuste).
+    - Nelder-Mead : sans gradient, déplace un simplexe (sensible au départ).
+    - L-BFGS-B    : utilise le gradient (différences finies) ; très efficace
+                    en simulation exacte, fragile si F est bruitée.
+    - SPSA        : estime le gradient avec 2 évaluations ; conçu pour le
+                    bruit (vient de qiskit_algorithms.optimizers).
+    Les 3 premiers : scipy.optimize.minimize(energie, x0, method="COBYLA")
+    etc. SPSA : SPSA(maxiter=...).minimize(energie, x0).
+
+  PROTOCOLE (guide section 9) :
+    - Pour chaque couple (p, optimiseur) : 10 départs aléatoires
+      gamma dans [0, pi], beta dans [0, pi/2], avec une graine fixée
+      (np.random.default_rng(0)) pour la reproductibilité.
+    - Pourquoi plusieurs départs ? À p >= 2 il y a des minima locaux : un
+      seul départ peut tomber dans un mauvais creux.
+    - Conseil : faire cette comparaison complète sur 1 ou 2 graphes
+      (ex. 3reg_n6 et er_n8), pas sur les 13 (trop long et peu utile).
+
+  COMMENT VÉRIFIER :
+    - À p = 1, les 4 optimiseurs doivent trouver le même meilleur ratio
+      (le paysage est lisse).
+    - Le meilleur ratio doit augmenter avec p (p = 3 > p = 2 > p = 1).
+    - Sur 3reg_n6 (biparti, sans triangle), le ratio p = 1 doit être
+      d'environ 0,692 : la garantie théorique de Farhi (0,6924) !
+
+
+[À FAIRE] Étape 9 : enregistrer les métriques + courbes de convergence
+  Même fichier : src/experiments.py
+
+  POUR CHAQUE ESSAI, NOTER :
+    - <C> final et ratio r = <C> / C_max ;
+    - P(optimum) ;
+    - coupe de la chaîne la plus probable (la solution "rendue") ;
+    - nombre d'évaluations de F (résultat.nfev avec scipy ; pour SPSA,
+      compter soi-même avec un compteur dans energie).
+  POUR LES COURBES DE CONVERGENCE :
+    - Enregistrer F à chaque appel (liste qu'on remplit dans energie), puis
+      tracer F (ou le ratio) en fonction du numéro d'évaluation, une courbe
+      par optimiseur -> figures/convergence_pX.png.
+  SAUVEGARDE :
+    - Tableau (p, optimiseur, ratio moyen, meilleur ratio, P(opt) moyenne,
+      évaluations moyennes) -> results/optimiseurs.csv
+  POURQUOI compter les évaluations ? Sur un vrai ordinateur quantique,
+  chaque évaluation coûte des milliers de mesures : un optimiseur qui
+  trouve le même résultat avec 2 fois moins d'évaluations est meilleur.
+
+  LIVRABLE SEMAINE 2 : courbes de convergence + tableau par (p, optimiseur).
+
+
+[À FAIRE] Étape 10 : vérifier avec la classe QAOA de qiskit-algorithms
+  Fichier conseillé : src/check_qiskit_algorithms.py
+
+  POURQUOI ?
+    Contrôle croisé : une implémentation "officielle" doit donner le même
+    résultat que la nôtre. Si c'est le cas, notre code est fiable.
+  CE QU'IL FAUT FAIRE :
+    - NumPyMinimumEigensolver().compute_minimum_eigenvalue(H) : énergie
+      exacte minimale (doit valoir |E| - 2*C_max).
+    - QAOA(sampler=StatevectorSampler(seed=1), optimizer=COBYLA(maxiter=200),
+      reps=p) puis .compute_minimum_eigenvalue(H) ; lire best_measurement.
+  ATTENTION : cette version MESURE l'état (1024 tirages) au lieu de calculer
+  la valeur exacte : le résultat est légèrement bruité, une petite
+  différence est normale.
+
+
+-------------------------------------------------------------------------------
+ SEMAINE 3 : paysage, comparaison finale et rapport  ->  Tâches T3 et T4
+-------------------------------------------------------------------------------
+
+[À FAIRE] Étape 11 : le paysage de coût pour p = 1  (Tâche T4)
+  Fichier conseillé : src/landscape.py
+
+  POURQUOI ?
+    À p = 1 il n'y a que 2 paramètres : on peut DESSINER F(gamma, beta) en
+    entier et voir où sont les bons angles et s'il y a des pièges (minima
+    locaux, zones plates). Cela explique les résultats de l'étape 8.
+  MÉTHODE (guide section 10) :
+    1) Domaine : gamma dans [0, pi], beta dans [0, pi/2] (F se répète
+       au-delà, pour un graphe non pondéré).
+    2) Grille 60 x 60 (np.linspace) -> 3600 évaluations (quelques secondes).
+    3) Convertir en ratio : ratio = (|E| - F) / (2 * C_max).
+    4) Afficher : ax.imshow(..., origin="lower", extent=[0, pi, 0, pi/2])
+       + ax.contour(...) pour les lignes de niveau + colorbar.
+    5) Superposer le CHEMIN de COBYLA : enregistrer chaque x testé, puis
+       ax.plot(chemin[:,0], chemin[:,1]).
+    -> figures/paysage_p1_<graphe>.png (en faire au moins 2-3 : un cycle,
+       un 3-régulier, un Erdős–Rényi).
+  CE QU'IL FAUDRA COMMENTER DANS LE RAPPORT :
+    - Nombre et position des sommets (bons angles) et des creux (mauvais).
+    - La symétrie (gamma, beta) <-> (pi - gamma, pi/2 - beta).
+    - Paysage lisse => optimisation facile à p = 1 (lien avec l'étape 8).
+    - À p = 2, 3 : 4 ou 6 dimensions, on ne peut plus dessiner, et les
+      minima locaux apparaissent.
+
+
+[À FAIRE] Étape 12 : comparaison finale exact / glouton / QAOA  (Tâche T3)
+  Fichier conseillé : src/compare_all.py
+
+  POURQUOI ?
+    QAOA n'a de sens que comparé aux références classiques.
+  CE QU'IL FAUT FAIRE :
+    - Sur les 13 graphes, avec COBYLA, 5 départs aléatoires, pour p = 1, 2, 3.
+    - Astuce "démarrage à chaud" : pour p+1, partir des angles optimaux de p
+      (en ajoutant une couche) en plus des départs aléatoires.
+    - Tableau : graphe, n, |E|, C_max, glouton, ratio p=1, p=2, p=3,
+      P(optimum) p=3, coupe de la chaîne la plus probable
+      -> results/comparaison.csv
+    - Figure en barres : pour chaque graphe, C_max / glouton / QAOA (p=1,2,3)
+      -> figures/comparaison.png
+  CE QU'ON S'ATTEND À VOIR (à confirmer avec VOS chiffres) :
+    - Le ratio augmente avec p sur chaque graphe.
+    - P(optimum) baisse quand n augmente (l'état se répartit sur plus de
+      partitions).
+    - Regarder de près er_n8, 3reg_n10, er_n10 : le glouton échoue ;
+      QAOA (chaîne la plus probable) trouve-t-il l'optimum ?
+    - Conclusion honnête : sur 6 à 10 sommets, QAOA n'a pas d'avantage
+      pratique ; le but est de comprendre son fonctionnement.
+
+
+[BONUS] Étape 13 : pour aller plus loin (si le temps le permet)
+  - Simulation avec un nombre FINI de mesures (shots, ex. 1024) au lieu de
+    Statevector : F devient bruitée -> refaire la comparaison des
+    optimiseurs. On s'attend à ce que L-BFGS-B souffre et que SPSA s'en
+    sorte mieux.
+  - Graphes pondérés (poids w_ij sur les arêtes).
+  - p plus grand (4, 5) avec démarrage à chaud.
+
+
+[À FAIRE] Étape 14 : rapport et soutenance
+  Plan suggéré (guide section 11) :
+    1. Introduction : Max-Cut, algorithmes variationnels, objectif.
+    2. Formulation : de C(z) à H_C, vérification sur le carré (étape 5).
+    3. QAOA : circuit, paramètres, boucle hybride (schéma section 5).
+    4. Protocole : graphes (13, seeds), optimiseurs, métriques, nombre de
+       départs, versions des bibliothèques (requirements.txt).
+    5. Résultats : effet de p, effet de l'optimiseur, exact/glouton/QAOA.
+    6. Paysage p = 1 : figure, symétries, facilité d'optimisation.
+    7. Discussion et limites : petite taille, simulation sans bruit, glouton
+       très bon sur petits graphes ; situer avec Goemans-Williamson (0,878).
+    8. Conclusion et pistes : p plus grand, démarrage à chaud, bruit,
+       graphes pondérés.
+  Soutenance : ~10-12 diapositives reprenant ce plan + les figures.
+
+
+===============================================================================
+ PLANNING INDICATIF (jusqu'au 06/12/2026)
+===============================================================================
+  23/11 - 24/11 : correction de classical.py + étape 5 (hamiltonien)
+  25/11 - 26/11 : étapes 6 et 7 (circuit + F, test sur le prisme du guide)
+  27/11 - 29/11 : étapes 8, 9, 10 (optimiseurs, métriques, qiskit-algorithms)
+  30/11 - 01/12 : étape 11 (paysage p = 1)
+  02/12 - 03/12 : étape 12 (comparaison finale) + bonus éventuel
+  04/12 - 06/12 : étape 14 (rapport + soutenance)
+
+
+===============================================================================
+ PIÈGES À GARDER EN TÊTE (guide section 11)
+===============================================================================
+  1. Ordre des bits : Qiskit écrit le qubit 0 à DROITE. Toujours s[::-1]
+     avant de lire le groupe du sommet i (sinon mauvaises coupes, sans
+     message d'erreur !).
+  2. Signe : on MINIMISE <H_C>. Si on maximise par erreur, l'optimiseur
+     va dans les creux (les pires coupes).
+  3. Facteur 2 : RZZ(2*gamma) et RX(2*beta).
+  4. Toujours plusieurs départs à p >= 2 ; donner la moyenne ET le meilleur.
+  5. Comparer les optimiseurs aussi par le NOMBRE D'ÉVALUATIONS.
+  6. Fixer toutes les graines (graphes ET points de départ).
+===============================================================================

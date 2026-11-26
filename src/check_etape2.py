@@ -26,13 +26,15 @@ check(set(map(frozenset, C4.edges())) == {frozenset(e) for e in [(0, 1), (1, 2),
 print("\n2) Le jeu de graphes de test")
 graphs = test_graphs()
 check(isinstance(graphs, dict), "test_graphs() renvoie un dict {nom: graphe}")
-check(len(graphs) == 9, f"9 graphes (3 types x n = 6, 8, 10) (trouvé {len(graphs)})")
+check(len(graphs) == 13, f"13 graphes (cycle + ER pour n = 6..10, 3-régulier pour n = 6, 8, 10) (trouvé {len(graphs)})")
+check(not any(k.startswith("3reg") and G.number_of_nodes() % 2 for k, G in graphs.items()),
+      "aucun 3-régulier avec n impair (impossible)")
 
 for name, G in graphs.items():
     n, m = G.number_of_nodes(), G.number_of_edges()
     print(f"\n  {name:22} n={n:2}  arêtes={m:2}")
     check(sorted(G.nodes()) == list(range(n)), "sommets numérotés 0..n-1 (1 qubit par sommet)")
-    check(n in (6, 8, 10), "n vaut 6, 8 ou 10")
+    check(6 <= n <= 10, "n est entre 6 et 10")
     check(nx.is_connected(G), "graphe connexe")
     check(nx.number_of_selfloops(G) == 0, "pas de boucle i-i")
 

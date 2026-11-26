@@ -25,13 +25,15 @@
 #     De plus, on SIMULE le circuit quantique sur un PC classique, et la
 #     simulation manipule 2^n nombres complexes. Avec 10 qubits, c'est rapide.
 #
-# 3) POURQUOI n = 6, 8 ET 10 (ET PAS 7 OU 9) ?
-#   - Le graphe 3-régulier exige un n PAIR. Chaque sommet a 3 voisins, donc il
-#     y a n*3/2 arêtes, ce qui doit être un nombre entier : n = 7 donne 21/2 =
-#     10,5 arêtes, impossible. Pour comparer les 3 types de graphes À LA MÊME
-#     TAILLE, on prend donc des n pairs.
-#   - 6, 8 et 10 couvrent tout l'intervalle demandé : le minimum, le milieu et
-#     le maximum. Cela permettra de voir l'effet de la TAILLE sur QAOA.
+# 3) QUELLES TAILLES ? n = 6, 7, 8, 9, 10 (tout l'intervalle du sujet)
+#   - Le sujet demande "de 6 à 10 sommets" : on prend donc TOUTES les tailles,
+#     ce qui permettra de voir l'effet de la TAILLE sur QAOA.
+#   - EXCEPTION : le graphe 3-régulier n'existe que pour n PAIR. Chaque sommet
+#     a 3 voisins, donc il y a n*3/2 arêtes, ce qui doit être un nombre entier :
+#     n = 7 donne 21/2 = 10,5 arêtes, impossible. Pour n = 7 et 9, on n'a donc
+#     que le cycle et l'Erdős–Rényi : 3 + 2 + 3 + 2 + 3 = 13 graphes en tout.
+#   - Les cycles IMPAIRS (n = 7, 9) sont instructifs : on ne peut PAS couper
+#     toutes leurs arêtes (C_max = n - 1), contrairement aux cycles pairs.
 #
 # 4) POURQUOI CES 3 TYPES DE GRAPHES ? (on les "mixe" exprès)
 #   Si on ne testait qu'un seul type, on ne saurait pas si nos conclusions
@@ -147,30 +149,20 @@ def erdos_renyi(n):
 
 
 def test_graphs():
-    """Les 9 graphes de test : 3 types x 3 tailles (n = 6, 8, 10).
+    """Les 13 graphes de test, pour n = 6, 7, 8, 9, 10.
 
-    POURQUOI UNE FONCTION QUI RASSEMBLE TOUT ? Les étapes suivantes feront
-    toutes la même chose : "pour chaque graphe de test, calcule X". Avec
-    cette fonction, il suffira d'écrire :
-
-        for nom, G in test_graphs().items():
-            ...
-
-    Chaque graphe a un NOM ("3reg_n6", "er_n10"...), qui servira d'étiquette
-    dans les tableaux de résultats et les figures du rapport.
-
-    On renvoie un DICTIONNAIRE {nom: graphe}, comme un répertoire où l'on
-    cherche un graphe par son nom : graphes["cycle_n8"] donne le cycle à 8
-    sommets.
+    - cycle et Erdős–Rényi : pour toutes les tailles (5 + 5 = 10 graphes)
+    - 3-régulier           : seulement pour n pair    (3 graphes)
     """
     graphes = {}                                  # dictionnaire vide au départ
-    for n in (6, 8, 10):                          # on répète pour n = 6, 8, 10
-        # f"3reg_n{n}" : texte où {n} est remplacé par sa valeur -> "3reg_n6"
-        graphes[f"3reg_n{n}"] = regular3(n)
+    for n in (6, 7, 8, 9, 10):                    # toutes les tailles du sujet
+        # n % 2 = le reste de la division de n par 2 (0 si n est pair).
+        # Le 3-régulier n'existe que pour n pair, donc on teste d'abord.
+        if n % 2 == 0:
+            graphes[f"3reg_n{n}"] = regular3(n)
         graphes[f"cycle_n{n}"] = cycle(n)
         graphes[f"er_n{n}"] = erdos_renyi(n)
-    return graphes                                # 3 tailles x 3 types = 9
-
+    return graphes
 
 # =============================================================================
 # "if __name__ == '__main__'" signifie : exécute ce bloc SEULEMENT si on lance
