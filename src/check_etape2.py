@@ -5,7 +5,7 @@ Lancer depuis le dossier Quantum :
 """
 import networkx as nx
 
-from graphs import square_graph, test_graphs
+from src.graphs import square_graph, test_graphs
 
 ok = True
 

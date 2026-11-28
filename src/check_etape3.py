@@ -6,8 +6,8 @@ Lancer depuis le dossier Quantum :
 Les valeurs attendues ci-dessous ont été calculées par une méthode
 indépendante (numpy), pour contrôler ton code.
 """
-from graphs import square_graph, test_graphs
-from classical import cut_value, brute_force
+from src.graphs import square_graph, test_graphs
+from src.classical import cut_value, brute_force
 
 ok = True
 

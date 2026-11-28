@@ -1,8 +1,27 @@
 ===============================================================================
             SUIVI DU PROJET : QAOA POUR MAX-CUT (3 semaines)
 ===============================================================================
-Mis à jour le : 23/11/2026 (jour 9 sur 21 ; projet démarré le 15/11/2026)
+Mis à jour le : 26/11/2026 (jour 12 sur 21 ; projet démarré le 15/11/2026)
 Référence     : Guide_QAOA_MaxCut.pdf (section 7 = planning, sections 4 à 11)
+
+>>> MISE À JOUR DU 26/11 : LES ÉTAPES 5 À 12 SONT TERMINÉES <<<
+  [FAIT] 5  hamiltonian.py          (check_etape5)
+  [FAIT] 6  qaoa_circuit.py, p quelconque (check_etape6)
+  [FAIT] 7  qaoa_energy.py : energie, make_energie, analyse (check_etape7, check_prism)
+  [FAIT] 8-9 experiments.py  -> results/optimiseurs*.csv, figures/convergence_*.png
+  [FAIT] 10 check_qiskit_algorithms.py -> "Étape 10 validée !"
+  [FAIT] 11 landscape.py     -> figures/paysage_p1_*.png
+  [FAIT] 12 compare_all.py   -> results/comparaison.csv, results/classique.csv,
+                                figures/comparaison.png
+  [FAIT] 14 (soutenance) : application React dans presentation/ (voir son README)
+  Résultats clés :
+    - ratio moyen sur 13 graphes : 0,802 (p=1) -> 0,884 (p=2) -> 0,931 (p=3)
+    - p = 3 : chaîne la plus probable = C_max sur 13/13 graphes (glouton : 10/13)
+    - p = 3 : L-BFGS-B meilleur ratio (0,984 / 0,960) avec le moins d'évaluations
+    - prisme p=1 : 0,848 (guide) ; 3reg_n6 p=1 : 0,6925 (borne de Farhi)
+  Reste : rapport écrit (étape 14) et bonus éventuel (étape 13 : bruit/mesures).
+  Pour régénérer : python -m src.experiments ; python -m src.landscape ;
+                   python -m src.compare_all ; python -m src.export_web
 
 Rappel du sujet (les 4 tâches du prof) :
   T1. Formuler Max-Cut en hamiltonien de coût H_C.

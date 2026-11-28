@@ -85,6 +85,24 @@ def square_graph():
     return G
 
 
+def prism_graph():
+    """
+    Graphe prisme : deux triangles reliés par trois arêtes.
+
+    Sommets : 0, 1, 2, 3, 4, 5
+    Arêtes : 9
+    """
+
+    G = nx.Graph()
+
+    G.add_edges_from([
+        (0, 1), (1, 2), (2, 0),
+        (3, 4), (4, 5), (5, 3),
+        (0, 3), (1, 4), (2, 5)
+    ])
+
+    return G
+
 def cycle(n):
     """Un cycle (anneau) de n sommets : 0-1-2-...-(n-1)-0.
 
